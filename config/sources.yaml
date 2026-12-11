@@ -1,6 +1,8 @@
 # Verified job sources. Add a company by adding an entry here - no code changes needed.
 #
 # Supported `ats` values:
+#   apple      : requires `location` (optional `queries`)
+#   workday    : requires `host`, `tenant`, `site` (optional `queries`)
 #   greenhouse : requires `board`
 #   lever      : requires `board` (optional `region: eu` for api.eu.lever.co)
 #   ashby      : requires `board`
@@ -36,6 +38,41 @@ sources:
     tenant: cisco
     site: Cisco_Careers
     queries: [embedded Israel, firmware Israel, C++ Israel, Silicon One Israel]
+
+  - name: Johnson & Johnson MedTech
+    ats: workday
+    host: jj.wd5.myworkdayjobs.com
+    tenant: jj
+    site: JJ
+    queries: [embedded Israel, firmware Israel, Yokneam]
+
+  - name: Applied Materials Israel
+    ats: workday
+    host: amat.wd1.myworkdayjobs.com
+    tenant: amat
+    site: External
+    queries: [embedded Israel, firmware Israel, C++ Israel]
+
+  - name: KLA Israel
+    ats: workday
+    host: kla.wd1.myworkdayjobs.com
+    tenant: kla
+    site: Search
+    queries: [embedded Israel, firmware Israel, software Israel]
+
+  - name: Marvell Israel
+    ats: workday
+    host: marvell.wd1.myworkdayjobs.com
+    tenant: marvell
+    site: MarvellCareers
+    queries: [embedded Israel, firmware Israel, software Israel]
+
+  - name: Cadence Israel
+    ats: workday
+    host: cadence.wd1.myworkdayjobs.com
+    tenant: cadence
+    site: External_Careers
+    queries: [embedded Israel, firmware Israel, software Israel]
 
   # ------------------------------------------------------------------ Lever
   - name: Mobileye

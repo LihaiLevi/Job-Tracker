@@ -1,6 +1,6 @@
 # Personal Embedded Job Tracker
 
-Checks verified public ATS feeds (Comeet, Lever, Ashby, Greenhouse, plus an optional Jooble Israel aggregator) every ~2 hours, scores postings against your embedded/real-time profile in [`config/profile.yaml`](config/profile.yaml), stores every seen job in SQLite so you are **never alerted twice**, sends new matches to your phone via Telegram, and writes a static [`docs/index.html`](docs/index.html) dashboard.
+Checks verified public ATS feeds (Apple, Workday, Comeet, Lever, Ashby, Greenhouse, plus an optional Jooble Israel aggregator) every ~2 hours, scores postings against your embedded/real-time profile in [`config/profile.yaml`](config/profile.yaml), stores every seen job in SQLite so you are **never alerted twice**, sends new matches to your phone via Telegram, and writes a static [`docs/index.html`](docs/index.html) dashboard.
 
 ## Quick start (Windows, Python 3.11+)
 
@@ -73,6 +73,22 @@ Edit [`config/sources.yaml`](config/sources.yaml)—no code changes needed:
     ats: ashby
     board: examplecorp
   ```
+- **Workday** (`https://<host>/en-US/<site>`): implemented in [`src/sources/workday.py`](src/sources/workday.py) using Workday's public `/wday/cxs/<tenant>/<site>/jobs` JSON endpoint:
+  ```yaml
+  - name: Example Corp Israel
+    ats: workday
+    host: example.wd5.myworkdayjobs.com
+    tenant: example
+    site: External
+    queries: [embedded Israel, firmware Israel]
+  ```
+- **Apple** (`https://jobs.apple.com`): implemented in [`src/sources/apple.py`](src/sources/apple.py) using Apple's public jobs search API:
+  ```yaml
+  - name: Apple Israel
+    ats: apple
+    location: israel-ISR
+    queries: [embedded, firmware, real-time, C++]
+  ```
 - **Comeet** (`https://www.comeet.com/jobs/<slug>/<uid>`): view page source on the public Comeet careers page and copy `company_uid` and `token` from `COMPANY_DATA`:
   ```yaml
   - name: Example Corp
@@ -91,16 +107,13 @@ Edit [`config/sources.yaml`](config/sources.yaml)—no code changes needed:
 
 ## Needs manual check / unsupported ATS
 
-These Israeli embedded/defense/semiconductor employers do **not** use public Greenhouse/Lever/Ashby/Comeet boards (they use custom portals, Workday, SuccessFactors, or Workable), so they are not in `sources.yaml`:
+These Israeli embedded/defense/semiconductor employers do **not** expose a supported public JSON endpoint (they use custom portals, Workable, or non-standard Workday/Eightfold portals), so they are not in `sources.yaml`:
 
-- **Elbit Systems** — custom portal (`https://elbitsystems.com/careers/`)
-- **Israel Aerospace Industries (IAI)** — custom portal (`https://www.iai.co.il/careers`)
+- **Elbit Systems** — custom portal (`https://elbitsystemscareer.com/`)
+- **Israel Aerospace Industries (IAI)** — custom portal (`https://jobs.iai.co.il/`)
 - **Rafael Advanced Defense Systems** — custom portal (`https://career.rafael.co.il/`)
-- **NVIDIA Israel / Mellanox** — Workday (`https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite`)
-- **Intel Israel** — Workday (`https://intel.wd1.myworkdayjobs.com/External`)
-- **Qualcomm Israel (incl. Autotalks)** — Workday (`https://qualcomm.wd5.myworkdayjobs.com/External`)
-- **Apple Israel** — custom portal (`https://jobs.apple.com/en-il/search?location=israel-ISR`)
-- **Hailo** — custom WordPress/Comeet-embedded page without public token (`https://hailo.ai/careers/`)
-- **Valens Semiconductor** — custom portal (`https://www.valens.com/careers/`)
+- **Qualcomm Israel (incl. Autotalks)** — Workday CXS endpoint returns HTTP 422 (`https://qualcomm.wd5.myworkdayjobs.com/External`)
+- **Hailo** — custom portal (`https://hailo.ai/career/`)
+- **Valens Semiconductor** — custom portal (`https://www.valens.com/career/`)
 - **Vayyar Imaging** — Workable (`https://vayyar.workable.com/`)
 - **Pliops / Speedata / StoreDot / GuardKnox** — custom or unindexed boards; check company career pages directly.
