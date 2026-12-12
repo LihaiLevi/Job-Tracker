@@ -32,7 +32,6 @@ def fetch(entry: dict) -> list[Job]:
 
     postings: dict[str, dict] = {}
     for q in queries:
-        net._wait()
         data = net.post_json(
             f"{base}/jobs",
             {"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": q},

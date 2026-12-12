@@ -74,6 +74,13 @@ sources:
     site: External_Careers
     queries: [embedded Israel, firmware Israel, software Israel]
 
+  - name: General Motors Israel
+    ats: workday
+    host: generalmotors.wd5.myworkdayjobs.com
+    tenant: generalmotors
+    site: Careers_GM
+    queries: [embedded Israel, software Israel]
+
   # ------------------------------------------------------------------ Lever
   - name: Mobileye
     ats: lever
@@ -259,10 +266,16 @@ sources:
   # ------------------------------------------------------------------ Optional Aggregator
   - name: Jooble Israel
     ats: aggregator
-    enabled: false          # set JOOBLE_API_KEY env var and flip to true to enable
+    enabled: true           # safely skips if JOOBLE_API_KEY env var is unset
     location: Israel
     queries:
       - embedded software engineer
       - firmware engineer
       - real-time software engineer
       - RTOS C++
+      - Elbit Systems embedded C++
+      - IAI embedded real-time
+      - Rafael embedded C++
+      - Hailo embedded firmware
+      - Valens embedded firmware
+      - Qualcomm Israel embedded C++

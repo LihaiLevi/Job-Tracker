@@ -191,6 +191,11 @@ HTML_TEMPLATE = r"""<!doctype html>
    color: #e9d5ff; background: var(--purple-soft); border: 1px solid rgba(168,85,247,.35);
  }
  .btn-pitch:hover { background: var(--purple); color: #fff; }
+ .btn-dismiss {
+   color: var(--muted); background: transparent; border: 1px solid var(--border);
+ }
+ .btn-dismiss:hover { color: var(--rose); border-color: rgba(251,113,133,.5); background: var(--rose-soft); }
+ .btn-dismiss.restore { color: var(--green); border-color: rgba(34,197,94,.4); background: var(--green-soft); }
  .tracker-select {
    font-size: .8rem; padding: .34rem .6rem; border-radius: 7px; font-weight: 600;
  }
@@ -252,9 +257,20 @@ HTML_TEMPLATE = r"""<!doctype html>
         <button class="tab" data-tab="match">Match (__MATCH_COUNT__)</button>
         <button class="tab" data-tab="borderline">Borderline (__BORDER_COUNT__)</button>
         <button class="tab" data-tab="tracked">Saved / Applied (<span id="tabTrackedCount">0</span>)</button>
+        <button class="tab" data-tab="hidden">Hidden (<span id="tabHiddenCount">0</span>)</button>
       </div>
       <div class="controls">
         <input type="search" id="q" placeholder="Search title, skill (VxWorks, RTOS, C++), company, city...">
+      </div>
+    </div>
+    <div class="toolbar-row">
+      <div class="pills" id="regionPills">
+        <span class="pills-label">Region:</span>
+        <button class="pill active" data-region="">All Regions</button>
+        <button class="pill" data-region="north">North</button>
+        <button class="pill" data-region="center">Center</button>
+        <button class="pill" data-region="jerusalem">Jerusalem</button>
+        <button class="pill" data-region="south">Rehovot / South</button>
       </div>
     </div>
     <div class="toolbar-row">
@@ -346,6 +362,7 @@ HTML_TEMPLATE = r"""<!doctype html>
   }
 
   let activeTab = 'all';
+  let activeRegion = '';
   let activeSkills = new Set();
   let selectedCompany = null;
 
@@ -371,6 +388,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     'kla israel': 'kla.com',
     'marvell israel': 'marvell.com',
     'cadence israel': 'cadence.com',
+    'general motors israel': 'gm.com',
     'mobileye': 'mobileye.com',
     'bright machines': 'brightmachines.com',
     'wayve': 'wayve.ai',
@@ -464,19 +482,42 @@ HTML_TEMPLATE = r"""<!doctype html>
     return terms.some((t) => hay.includes(t));
   }
 
+  const REGION_RULES = {
+    north: ['haifa', 'yokneam', 'tirat carmel', 'caesarea', 'migdal', 'karmi', 'carmiel', 'nazareth', 'north', 'afula', 'matam', 'akko', 'acre', 'qiryat', 'kiryat ata', 'nesher', 'tiberias', 'zichron'],
+    center: ['tel aviv', 'ramat gan', 'givatayim', 'petah tikva', 'herzliya', 'ra\'anana', 'raanana', 'kfar saba', 'hod hasharon', 'holon', 'bnei brak', 'rishon', 'netanya', 'yehud', 'or yehuda', 'lod', 'airport city', 'center', 'sharon', 'rosh haayin', 'rosh ha-ayin', 'kiryat ono', 'bat yam', 'giv\'at'],
+    jerusalem: ['jerusalem', 'modiin', 'modi\'in', 'beit shemesh'],
+    south: ['rehovot', 'nes ziona', 'ness ziona', 'be\'er sheva', 'beersheba', 'beer sheva', 'ashdod', 'ashkelon', 'south', 'omer', 'kiryat gat', 'eilat']
+  };
+
+  function matchesRegion(job, region) {
+    if (!region) return true;
+    const loc = (job.location || '').toLowerCase();
+    const terms = REGION_RULES[region] || [];
+    return terms.some((t) => loc.includes(t));
+  }
+
   function updateTrackedKpis() {
     const trackedCount = jobs.filter((j) => TRACKED_STATES.has(getStatus(j.fingerprint))).length;
+    const hiddenCount = jobs.filter((j) => getStatus(j.fingerprint) === 'Hidden').length;
     document.getElementById('kpiTracked').textContent = trackedCount;
     document.getElementById('tabTrackedCount').textContent = trackedCount;
+    document.getElementById('tabHiddenCount').textContent = hiddenCount;
   }
 
   function filteredJobs() {
     const q = document.getElementById('q').value.trim().toLowerCase();
     return jobs.filter((j) => {
       const appSt = getStatus(j.fingerprint);
-      if (activeTab === 'match' && j.status !== 'match') return false;
-      if (activeTab === 'borderline' && j.status !== 'borderline') return false;
-      if (activeTab === 'tracked' && !TRACKED_STATES.has(appSt)) return false;
+      const isHidden = appSt === 'Hidden';
+      if (activeTab === 'hidden') {
+        if (!isHidden) return false;
+      } else {
+        if (isHidden) return false;
+        if (activeTab === 'match' && j.status !== 'match') return false;
+        if (activeTab === 'borderline' && j.status !== 'borderline') return false;
+        if (activeTab === 'tracked' && !TRACKED_STATES.has(appSt)) return false;
+      }
+      if (!matchesRegion(j, activeRegion)) return false;
       for (const sk of activeSkills) {
         if (!matchesSkill(j, sk)) return false;
       }
@@ -539,6 +580,10 @@ HTML_TEMPLATE = r"""<!doctype html>
       ? `<div class="llm-box ${j.llm_verdict.startsWith('no') ? 'no' : ''}"><b>Gemini verdict:</b> ${esc(j.llm_verdict)}</div>`
       : '';
     const opts = ALL_STATES.map((st) => `<option value="${st}"${st === appSt ? ' selected' : ''}>${st}</option>`).join('');
+    const isHidden = appSt === 'Hidden';
+    const dismissBtn = isHidden
+      ? `<button class="btn btn-dismiss restore" type="button" data-dismiss-fp="${esc(j.fingerprint)}">Restore</button>`
+      : `<button class="btn btn-dismiss" type="button" data-dismiss-fp="${esc(j.fingerprint)}">Hide</button>`;
     return `
       <article class="role-card">
         <div class="role-head">
@@ -559,6 +604,7 @@ HTML_TEMPLATE = r"""<!doctype html>
           <div class="btn-group">
             <a class="btn btn-primary" href="${esc(j.url)}" target="_blank" rel="noopener">Open Posting ↗</a>
             <button class="btn btn-pitch" type="button" data-pitch-id="${esc(j.id)}">Tailor Pitch</button>
+            ${dismissBtn}
           </div>
           <select class="tracker-select" data-fp="${esc(j.fingerprint)}" data-state="${esc(appSt)}" aria-label="Application status">
             ${opts}
@@ -676,6 +722,15 @@ HTML_TEMPLATE = r"""<!doctype html>
     render();
   });
 
+  document.getElementById('regionPills').addEventListener('click', (e) => {
+    const pill = e.target.closest('.pill');
+    if (!pill) return;
+    activeRegion = pill.dataset.region || '';
+    document.querySelectorAll('#regionPills .pill').forEach((p) => p.classList.remove('active'));
+    pill.classList.add('active');
+    render();
+  });
+
   document.getElementById('q').addEventListener('input', render);
 
   document.getElementById('companyGrid').addEventListener('click', (e) => {
@@ -709,6 +764,15 @@ HTML_TEMPLATE = r"""<!doctype html>
   });
 
   document.getElementById('inspectorBody').addEventListener('click', (e) => {
+    const dismissBtn = e.target.closest('[data-dismiss-fp]');
+    if (dismissBtn) {
+      const fp = dismissBtn.dataset.dismissFp;
+      if (getStatus(fp) === 'Hidden') delete trackerState[fp];
+      else trackerState[fp] = 'Hidden';
+      saveTracker();
+      render();
+      return;
+    }
     const btn = e.target.closest('[data-pitch-id]');
     if (!btn) return;
     const job = jobs.find((j) => j.id === btn.dataset.pitchId);

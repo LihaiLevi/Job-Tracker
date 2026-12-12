@@ -42,7 +42,6 @@ def fetch(entry: dict) -> list[Job]:
     location = entry.get("location", "Israel")
     jobs, seen = [], set()
     for q in queries:
-        net._wait()
         data = net.post_json(url, {"keywords": q, "location": location, "page": "1"})
         for j in data.get("jobs", []):
             jid = str(j.get("id") or hashlib.sha1((j.get("link") or "").encode()).hexdigest()[:12])
