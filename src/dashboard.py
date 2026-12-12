@@ -113,8 +113,13 @@ HTML_TEMPLATE = r"""<!doctype html>
  }
  .comp-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
  .monogram {
-   width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center;
-   justify-content: center; font-weight: 800; font-size: .82rem; letter-spacing: .03em; flex-shrink: 0;
+   position: relative; width: 36px; height: 36px; border-radius: 9px; display: inline-flex;
+   align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;
+ }
+ .monogram svg { width: 18px; height: 18px; display: block; }
+ .comp-logo {
+   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+   background: #fff; padding: 4px; border-radius: 9px;
  }
  .comp-score {
    font-size: .76rem; font-weight: 700; padding: .15rem .45rem; border-radius: 6px;
@@ -149,6 +154,10 @@ HTML_TEMPLATE = r"""<!doctype html>
  .badge-status {
    padding: .1rem .45rem; border-radius: 999px; font-size: .68rem; font-weight: 600;
    background: var(--amber-soft); color: var(--amber);
+ }
+ .badge-company {
+   padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 650;
+   background: rgba(56,189,248,.12); color: var(--accent); border: 1px solid rgba(56,189,248,.28);
  }
  .role-meta { font-size: .82rem; color: var(--muted); }
  .chips { display: flex; flex-wrap: wrap; gap: .3rem; }
@@ -266,15 +275,24 @@ HTML_TEMPLATE = r"""<!doctype html>
     <section class="panel-box">
       <div class="panel-head">
         <h2>Companies</h2>
-        <span class="panel-meta" id="companyCountMeta">0 companies</span>
+        <div class="btn-group">
+          <span class="panel-meta" id="companyCountMeta">0 companies</span>
+          <button class="pill" id="clearCompanyLeftBtn" type="button" style="display:none">All Companies</button>
+        </div>
       </div>
       <div class="company-grid" id="companyGrid"></div>
     </section>
 
     <section class="panel-box">
       <div class="panel-head">
-        <h2 id="inspectorTitle">Select a company</h2>
-        <span class="panel-meta" id="inspectorMeta"></span>
+        <div class="btn-group">
+          <span id="inspectorAvatar"></span>
+          <h2 id="inspectorTitle">All Companies</h2>
+        </div>
+        <div class="btn-group">
+          <span class="panel-meta" id="inspectorMeta"></span>
+          <button class="pill" id="clearCompanyBtn" type="button" style="display:none">Clear Selection</button>
+        </div>
       </div>
       <div class="inspector-body" id="inspectorBody"></div>
     </section>
@@ -343,10 +361,91 @@ HTML_TEMPLATE = r"""<!doctype html>
     return trackerState[fp] || 'Not Tracked';
   }
 
-  function monogram(name) {
-    const words = (name || '?').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
-    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-    return (words[0] || '?').slice(0, 2).toUpperCase();
+  const COMPANY_DOMAINS = {
+    'apple israel': 'apple.com',
+    'nvidia israel': 'nvidia.com',
+    'intel israel': 'intel.com',
+    'cisco israel': 'cisco.com',
+    'johnson & johnson medtech': 'jnj.com',
+    'applied materials israel': 'appliedmaterials.com',
+    'kla israel': 'kla.com',
+    'marvell israel': 'marvell.com',
+    'cadence israel': 'cadence.com',
+    'mobileye': 'mobileye.com',
+    'bright machines': 'brightmachines.com',
+    'wayve': 'wayve.ai',
+    'arago': 'arago.ai',
+    'augury': 'augury.com',
+    'cato networks': 'catonetworks.com',
+    'astera labs': 'asteralabs.com',
+    'aitech systems': 'aitechsystems.com',
+    'regulus cyber': 'regulus.com',
+    'xtend': 'xtend.me',
+    'airobotics': 'airoboticsdrones.com',
+    'skana robotics': 'skanarobotics.com',
+    'kela technologies': 'kelatechnologies.com',
+    'arbe robotics': 'arberobotics.com',
+    'innoviz technologies': 'innoviz.tech',
+    'ceva': 'ceva-ip.com',
+    'nextsilicon': 'nextsilicon.com',
+    'xsight labs': 'xsightlabs.com',
+    'proteantecs': 'proteantecs.com',
+    'samsung israel (sirc)': 'samsung.com',
+    'wiliot': 'wiliot.com',
+    'quantum machines': 'quantum-machines.co',
+    'trieye': 'trieye.tech',
+    'lumus': 'lumusvision.com',
+    'imagry': 'imagry.co',
+    'foretellix': 'foretellix.com',
+    'percepto': 'percepto.co',
+    'neureality': 'neureality.ai',
+    'drivenets': 'drivenets.com',
+    'ceragon networks': 'ceragon.com',
+    'gilat satellite networks': 'gilat.com',
+    'audiocodes': 'audiocodes.com',
+    'allot': 'allot.com',
+    'upstream security': 'upstream.auto',
+    'paragon': 'paragon-cyber.com',
+    'abra r&d': 'abra-it.com',
+    'commit': 'comm-it.com'
+  };
+  const ATS_HOSTS = ['comeet.com', 'lever.co', 'ashbyhq.com', 'greenhouse.io', 'myworkdayjobs.com'];
+  const FALLBACK_SVGS = {
+    chip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>',
+    uav: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L15 9l7 3-7 3-3 7-3-7-7-3 7-3z"/></svg>',
+    radar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>',
+    medtech: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>',
+    code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>'
+  };
+
+  function companyDomain(name, roles) {
+    const key = (name || '').trim().toLowerCase();
+    if (COMPANY_DOMAINS[key]) return COMPANY_DOMAINS[key];
+    for (const r of roles || []) {
+      try {
+        const host = new URL(r.url).hostname.replace(/^www\./, '');
+        if (host && !ATS_HOSTS.some((a) => host.endsWith(a))) return host;
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  function fallbackSvg(name, roles) {
+    const text = `${name} ${(roles || []).slice(0, 3).map((r) => `${r.title} ${r.reasons}`).join(' ')}`.toLowerCase();
+    if (/johnson|medtech|medical|surgical|biosense/.test(text)) return FALLBACK_SVGS.medtech;
+    if (/airobotics|xtend|percepto|regulus|kela|gilat|aitech|uav|drone|avionics|flight|aerospace|satellite/.test(text)) return FALLBACK_SVGS.uav;
+    if (/mobileye|wayve|arbe|innoviz|trieye|imagry|foretellix|skana|bright machines|autonom|radar|lidar|robot/.test(text)) return FALLBACK_SVGS.radar;
+    if (/nvidia|intel|apple|marvell|cadence|kla|applied materials|ceva|nextsilicon|xsight|proteantecs|neureality|astera|samsung|wiliot|quantum|silicon|fpga|soc/.test(text)) return FALLBACK_SVGS.chip;
+    return FALLBACK_SVGS.code;
+  }
+
+  function companyAvatarHtml(name, roles, bg, fg) {
+    const domain = companyDomain(name, roles);
+    const logoUrl = domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64` : '';
+    const img = logoUrl
+      ? `<img class="comp-logo" src="${logoUrl}" alt="" loading="lazy" onload="if(this.naturalWidth<16)this.remove()" onerror="this.remove()">`
+      : '';
+    return `<span class="monogram" style="background:${bg};color:${fg}">${fallbackSvg(name, roles)}${img}</span>`;
   }
 
   function colorFor(name) {
@@ -448,7 +547,7 @@ HTML_TEMPLATE = r"""<!doctype html>
             <div>
               <a class="job-title" href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>
               <div class="badges">
-                ${newBadge}${borderBadge}
+                <span class="badge-company">${esc(j.company)}</span>${newBadge}${borderBadge}
                 <span class="role-meta">${esc(j.location || 'Israel')} · ${esc((j.first_seen || '').slice(0, 10))} · ${esc((j.source || '').toUpperCase())}</span>
               </div>
             </div>
@@ -498,7 +597,13 @@ HTML_TEMPLATE = r"""<!doctype html>
     document.getElementById('companyCountMeta').textContent = `${groups.length} compan${groups.length === 1 ? 'y' : 'ies'}`;
 
     const grid = document.getElementById('companyGrid');
+    const clearBtn = document.getElementById('clearCompanyBtn');
+    const clearLeftBtn = document.getElementById('clearCompanyLeftBtn');
     if (!groups.length) {
+      selectedCompany = null;
+      clearBtn.style.display = 'none';
+      clearLeftBtn.style.display = 'none';
+      document.getElementById('inspectorAvatar').innerHTML = '';
       grid.innerHTML = '<div class="empty" style="grid-column:1/-1">No companies match the active filters.</div>';
       document.getElementById('inspectorTitle').textContent = 'No matching roles';
       document.getElementById('inspectorMeta').textContent = '';
@@ -506,17 +611,17 @@ HTML_TEMPLATE = r"""<!doctype html>
       return;
     }
 
-    if (!selectedCompany || !groups.some((g) => g.company === selectedCompany)) {
-      selectedCompany = groups[0].company;
+    if (selectedCompany && !groups.some((g) => g.company === selectedCompany)) {
+      selectedCompany = null;
     }
 
     grid.innerHTML = groups.map((g) => {
       const [bg, fg] = colorFor(g.company);
       const isActive = g.company === selectedCompany ? ' active' : '';
       return `
-        <button class="comp-card${isActive}" type="button" data-company="${esc(g.company)}">
+        <button class="comp-card${isActive}" type="button" data-company="${esc(g.company)}" aria-pressed="${g.company === selectedCompany}">
           <div class="comp-top">
-            <span class="monogram" style="background:${bg};color:${fg}">${esc(monogram(g.company))}</span>
+            ${companyAvatarHtml(g.company, g.roles, bg, fg)}
             <span class="comp-score ${tierClass(g.topScore)}">${g.topScore}</span>
           </div>
           <div class="comp-name">${esc(g.company)}</div>
@@ -528,10 +633,24 @@ HTML_TEMPLATE = r"""<!doctype html>
         </button>`;
     }).join('');
 
-    const activeGroup = groups.find((g) => g.company === selectedCompany) || groups[0];
-    document.getElementById('inspectorTitle').textContent = activeGroup.company;
-    document.getElementById('inspectorMeta').textContent = `${activeGroup.roles.length} open role${activeGroup.roles.length === 1 ? '' : 's'} · ${activeGroup.locSummary}`;
-    document.getElementById('inspectorBody').innerHTML = activeGroup.roles.map(renderRoleCard).join('');
+    if (selectedCompany) {
+      const activeGroup = groups.find((g) => g.company === selectedCompany);
+      const [bg, fg] = colorFor(activeGroup.company);
+      clearBtn.style.display = '';
+      clearLeftBtn.style.display = '';
+      document.getElementById('inspectorAvatar').innerHTML = companyAvatarHtml(activeGroup.company, activeGroup.roles, bg, fg);
+      document.getElementById('inspectorTitle').textContent = activeGroup.company;
+      document.getElementById('inspectorMeta').textContent = `${activeGroup.roles.length} open role${activeGroup.roles.length === 1 ? '' : 's'} · ${activeGroup.locSummary}`;
+      document.getElementById('inspectorBody').innerHTML = activeGroup.roles.map(renderRoleCard).join('');
+    } else {
+      clearBtn.style.display = 'none';
+      clearLeftBtn.style.display = 'none';
+      document.getElementById('inspectorAvatar').innerHTML = '';
+      const sortedRoles = [...list].sort((a, b) => b.score - a.score);
+      document.getElementById('inspectorTitle').textContent = 'All Companies';
+      document.getElementById('inspectorMeta').textContent = `${sortedRoles.length} open role${sortedRoles.length === 1 ? '' : 's'} across ${groups.length} compan${groups.length === 1 ? 'y' : 'ies'}`;
+      document.getElementById('inspectorBody').innerHTML = sortedRoles.map(renderRoleCard).join('');
+    }
   }
 
   document.getElementById('statusTabs').addEventListener('click', (e) => {
@@ -562,7 +681,17 @@ HTML_TEMPLATE = r"""<!doctype html>
   document.getElementById('companyGrid').addEventListener('click', (e) => {
     const card = e.target.closest('.comp-card');
     if (!card) return;
-    selectedCompany = card.dataset.company;
+    const comp = card.dataset.company;
+    selectedCompany = selectedCompany === comp ? null : comp;
+    render();
+  });
+
+  document.getElementById('clearCompanyBtn').addEventListener('click', () => {
+    selectedCompany = null;
+    render();
+  });
+  document.getElementById('clearCompanyLeftBtn').addEventListener('click', () => {
+    selectedCompany = null;
     render();
   });
 
