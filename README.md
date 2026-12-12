@@ -1,6 +1,6 @@
 # Personal Embedded Job Tracker
 
-Checks verified public ATS feeds (Apple, Workday, Comeet, Lever, Ashby, Greenhouse, plus an optional Jooble Israel aggregator) every ~2 hours, scores postings against your embedded/real-time profile in [`config/profile.yaml`](config/profile.yaml), stores every seen job in SQLite so you are **never alerted twice**, sends new matches to your phone via Telegram, and writes a static [`docs/index.html`](docs/index.html) dashboard.
+Checks verified public ATS feeds (Elbit Systems, Apple, Workday, Comeet, Lever, Ashby, Greenhouse, plus an optional Jooble Israel aggregator) every ~2 hours, scores postings against your embedded/real-time profile in [`config/profile.yaml`](config/profile.yaml), stores every seen job in SQLite so you are **never alerted twice**, sends new matches to your phone via Telegram, and writes a static [`docs/index.html`](docs/index.html) dashboard.
 
 ## Quick start (Windows, Python 3.11+)
 
@@ -107,11 +107,10 @@ Edit [`config/sources.yaml`](config/sources.yaml)—no code changes needed:
 
 ## Needs manual check / unsupported ATS
 
-These Israeli embedded/defense/semiconductor employers do **not** expose a supported public JSON endpoint (they use custom portals, Workable, or non-standard Workday/Eightfold portals), so they are not in `sources.yaml`:
+These Israeli embedded/defense/semiconductor employers do **not** expose an accessible public JSON endpoint via plain `urllib` (they use anti-bot challenges, custom portals, Workable, or non-standard Workday/Eightfold portals), so they are not in `sources.yaml`:
 
-- **Elbit Systems** — custom portal (`https://elbitsystemscareer.com/`)
-- **Israel Aerospace Industries (IAI)** — custom portal (`https://jobs.iai.co.il/`)
-- **Rafael Advanced Defense Systems** — custom portal (`https://career.rafael.co.il/`)
+- **Israel Aerospace Industries (IAI)** — returns HTTP `247` with a Reblaze JavaScript anti-bot challenge (`window.rbzns` / `kramericaindustries.ac_v2.lib.js`) at `https://jobs.iai.co.il/` (not fetched via `urllib`).
+- **Rafael Advanced Defense Systems** — returns HTTP `247` with a Reblaze JavaScript anti-bot challenge (`window.rbzns` / `kramericaindustries.ac_v2.lib.js`) at `https://career.rafael.co.il/` (not fetched via `urllib`).
 - **Qualcomm Israel (incl. Autotalks)** — Workday CXS endpoint returns HTTP 422 (`https://qualcomm.wd5.myworkdayjobs.com/External`)
 - **Hailo** — custom portal (`https://hailo.ai/career/`)
 - **Valens Semiconductor** — custom portal (`https://www.valens.com/career/`)

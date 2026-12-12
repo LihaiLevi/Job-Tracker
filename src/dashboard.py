@@ -389,6 +389,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     'marvell israel': 'marvell.com',
     'cadence israel': 'cadence.com',
     'general motors israel': 'gm.com',
+    'elbit systems': 'elbitsystems.com',
     'mobileye': 'mobileye.com',
     'bright machines': 'brightmachines.com',
     'wayve': 'wayve.ai',
@@ -451,7 +452,7 @@ HTML_TEMPLATE = r"""<!doctype html>
   function fallbackSvg(name, roles) {
     const text = `${name} ${(roles || []).slice(0, 3).map((r) => `${r.title} ${r.reasons}`).join(' ')}`.toLowerCase();
     if (/johnson|medtech|medical|surgical|biosense/.test(text)) return FALLBACK_SVGS.medtech;
-    if (/airobotics|xtend|percepto|regulus|kela|gilat|aitech|uav|drone|avionics|flight|aerospace|satellite/.test(text)) return FALLBACK_SVGS.uav;
+    if (/elbit|airobotics|xtend|percepto|regulus|kela|gilat|aitech|uav|drone|avionics|flight|aerospace|satellite/.test(text)) return FALLBACK_SVGS.uav;
     if (/mobileye|wayve|arbe|innoviz|trieye|imagry|foretellix|skana|bright machines|autonom|radar|lidar|robot/.test(text)) return FALLBACK_SVGS.radar;
     if (/nvidia|intel|apple|marvell|cadence|kla|applied materials|ceva|nextsilicon|xsight|proteantecs|neureality|astera|samsung|wiliot|quantum|silicon|fpga|soc/.test(text)) return FALLBACK_SVGS.chip;
     return FALLBACK_SVGS.code;

@@ -1,6 +1,7 @@
 # Verified job sources. Add a company by adding an entry here - no code changes needed.
 #
 # Supported `ats` values:
+#   elbit      : Elbit Systems public JSON feed (https://elbitsystemscareer.com/cron/jobs.json)
 #   apple      : requires `location` (optional `queries`)
 #   workday    : requires `host`, `tenant`, `site` (optional `queries`)
 #   greenhouse : requires `board`
@@ -12,6 +13,10 @@
 # Every entry below was verified live against its official public JSON endpoint.
 
 sources:
+  # ------------------------------------------------------------------ Direct Defense Feeds
+  - name: Elbit Systems
+    ats: elbit
+
   # ------------------------------------------------------------------ Apple & Workday (Israel R&D)
   - name: Apple Israel
     ats: apple
