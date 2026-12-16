@@ -260,6 +260,28 @@ HTML_TEMPLATE = r"""<!doctype html>
         <button class="tab" data-tab="hidden">Hidden (<span id="tabHiddenCount">0</span>)</button>
       </div>
       <div class="controls">
+        <select id="dateFilter" aria-label="Filter by date window">
+          <option value="0">All Dates</option>
+          <option value="1">Last 24 Hours</option>
+          <option value="3">Last 3 Days</option>
+          <option value="7">Last 7 Days</option>
+          <option value="30">Last 30 Days</option>
+        </select>
+        <select id="expFilter" aria-label="Filter by experience">
+          <option value="">All Experience</option>
+          <option value="0-4">0–4 Years / Unspecified</option>
+          <option value="5+">5+ Years</option>
+        </select>
+        <select id="sourceFilter" aria-label="Filter by ATS source">
+          <option value="">All Sources</option>
+        </select>
+        <select id="sortSelect" aria-label="Sort roles">
+          <option value="score_desc">Sort Roles: Highest Score</option>
+          <option value="newest">Sort Roles: Newest First (Date)</option>
+          <option value="exp_asc">Sort Roles: Lowest Experience</option>
+          <option value="company_az">Sort Roles: Company (A–Z)</option>
+        </select>
+        <button class="pill" id="resetFiltersBtn" type="button" style="display:none">Reset Filters</button>
         <input type="search" id="q" placeholder="Search title, skill (VxWorks, RTOS, C++), company, city...">
       </div>
     </div>
@@ -292,6 +314,12 @@ HTML_TEMPLATE = r"""<!doctype html>
       <div class="panel-head">
         <h2>Companies</h2>
         <div class="btn-group">
+          <select id="companySortSelect" class="tracker-select" aria-label="Sort companies">
+            <option value="top_score">Sort: Top Score</option>
+            <option value="newest">Sort: Newest Role</option>
+            <option value="most_roles">Sort: Most Roles</option>
+            <option value="az">Sort: A–Z</option>
+          </select>
           <span class="panel-meta" id="companyCountMeta">0 companies</span>
           <button class="pill" id="clearCompanyLeftBtn" type="button" style="display:none">All Companies</button>
         </div>
@@ -353,6 +381,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     ['rgba(251,113,133,.18)', '#fda4af']
   ];
 
+  const GENERATED_AT_MS = Date.parse('__GENERATED_AT__') || Date.now();
   const jobs = JSON.parse(document.getElementById('jobs-data').textContent || '[]');
   let trackerState = {};
   try {
@@ -365,6 +394,17 @@ HTML_TEMPLATE = r"""<!doctype html>
   let activeRegion = '';
   let activeSkills = new Set();
   let selectedCompany = null;
+
+  (function populateSources() {
+    const sel = document.getElementById('sourceFilter');
+    const sources = [...new Set(jobs.map((j) => (j.source || '').toLowerCase()).filter(Boolean))].sort();
+    for (const s of sources) {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s.toUpperCase();
+      sel.appendChild(opt);
+    }
+  })();
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -505,8 +545,23 @@ HTML_TEMPLATE = r"""<!doctype html>
     document.getElementById('tabHiddenCount').textContent = hiddenCount;
   }
 
+  function jobDateMs(job) {
+    const raw = job.posted_at || job.first_seen || job.last_seen || '';
+    const ms = Date.parse(raw);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  function requiredYears(job) {
+    const m = /(\d+)\s*yrs required/i.exec(job.reasons || '');
+    return m ? parseInt(m[1], 10) : null;
+  }
+
   function filteredJobs() {
     const q = document.getElementById('q').value.trim().toLowerCase();
+    const src = document.getElementById('sourceFilter').value;
+    const days = parseInt(document.getElementById('dateFilter').value || '0', 10) || 0;
+    const exp = document.getElementById('expFilter').value;
+    const cutoffMs = days ? (GENERATED_AT_MS - days * 86400000) : 0;
     return jobs.filter((j) => {
       const appSt = getStatus(j.fingerprint);
       const isHidden = appSt === 'Hidden';
@@ -517,6 +572,13 @@ HTML_TEMPLATE = r"""<!doctype html>
         if (activeTab === 'match' && j.status !== 'match') return false;
         if (activeTab === 'borderline' && j.status !== 'borderline') return false;
         if (activeTab === 'tracked' && !TRACKED_STATES.has(appSt)) return false;
+      }
+      if (src && (j.source || '').toLowerCase() !== src) return false;
+      if (cutoffMs && jobDateMs(j) < cutoffMs) return false;
+      if (exp) {
+        const yrs = requiredYears(j);
+        if (exp === '0-4' && yrs !== null && yrs > 4) return false;
+        if (exp === '5+' && (yrs === null || yrs < 5)) return false;
       }
       if (!matchesRegion(j, activeRegion)) return false;
       for (const sk of activeSkills) {
@@ -530,6 +592,24 @@ HTML_TEMPLATE = r"""<!doctype html>
     });
   }
 
+  function sortRoles(list) {
+    const mode = document.getElementById('sortSelect').value;
+    const arr = [...list];
+    arr.sort((a, b) => {
+      if (mode === 'newest') return (jobDateMs(b) - jobDateMs(a)) || (b.score - a.score);
+      if (mode === 'exp_asc') {
+        const ya = requiredYears(a);
+        const yb = requiredYears(b);
+        const ka = ya === null ? 0 : ya;
+        const kb = yb === null ? 0 : yb;
+        return (ka - kb) || (b.score - a.score);
+      }
+      if (mode === 'company_az') return (a.company || '').localeCompare(b.company || '') || (b.score - a.score);
+      return (b.score - a.score) || (jobDateMs(b) - jobDateMs(a));
+    });
+    return arr;
+  }
+
   function groupCompanies(list) {
     const map = new Map();
     for (const j of list) {
@@ -541,17 +621,25 @@ HTML_TEMPLATE = r"""<!doctype html>
     for (const [company, roles] of map.entries()) {
       roles.sort((a, b) => b.score - a.score);
       const topScore = roles[0]?.score || 0;
+      const newestMs = Math.max(...roles.map(jobDateMs));
       const locs = [...new Set(roles.map((r) => r.location).filter(Boolean))];
       const sources = [...new Set(roles.map((r) => (r.source || '').toUpperCase()).filter(Boolean))];
       groups.push({
         company,
         roles,
         topScore,
+        newestMs,
         locSummary: locs.slice(0, 2).join(' · ') || 'Israel',
         sourceSummary: sources.join(', ')
       });
     }
-    groups.sort((a, b) => b.topScore - a.topScore || b.roles.length - a.roles.length || a.company.localeCompare(b.company));
+    const cMode = document.getElementById('companySortSelect').value;
+    groups.sort((a, b) => {
+      if (cMode === 'newest') return (b.newestMs - a.newestMs) || (b.topScore - a.topScore);
+      if (cMode === 'most_roles') return (b.roles.length - a.roles.length) || (b.topScore - a.topScore);
+      if (cMode === 'az') return a.company.localeCompare(b.company);
+      return (b.topScore - a.topScore) || (b.roles.length - a.roles.length) || a.company.localeCompare(b.company);
+    });
     return groups;
   }
 
@@ -638,6 +726,14 @@ HTML_TEMPLATE = r"""<!doctype html>
 
   function render() {
     updateTrackedKpis();
+    const hasExtraFilters = Boolean(
+      document.getElementById('q').value.trim() ||
+      document.getElementById('dateFilter').value !== '0' ||
+      document.getElementById('expFilter').value ||
+      document.getElementById('sourceFilter').value ||
+      activeRegion || activeSkills.size || selectedCompany
+    );
+    document.getElementById('resetFiltersBtn').style.display = hasExtraFilters ? '' : 'none';
     const list = filteredJobs();
     const groups = groupCompanies(list);
     document.getElementById('filterSummary').textContent = `${list.length} role${list.length === 1 ? '' : 's'} shown`;
@@ -683,17 +779,18 @@ HTML_TEMPLATE = r"""<!doctype html>
     if (selectedCompany) {
       const activeGroup = groups.find((g) => g.company === selectedCompany);
       const [bg, fg] = colorFor(activeGroup.company);
+      const sortedRoles = sortRoles(activeGroup.roles);
       clearBtn.style.display = '';
       clearLeftBtn.style.display = '';
       document.getElementById('inspectorAvatar').innerHTML = companyAvatarHtml(activeGroup.company, activeGroup.roles, bg, fg);
       document.getElementById('inspectorTitle').textContent = activeGroup.company;
-      document.getElementById('inspectorMeta').textContent = `${activeGroup.roles.length} open role${activeGroup.roles.length === 1 ? '' : 's'} · ${activeGroup.locSummary}`;
-      document.getElementById('inspectorBody').innerHTML = activeGroup.roles.map(renderRoleCard).join('');
+      document.getElementById('inspectorMeta').textContent = `${sortedRoles.length} open role${sortedRoles.length === 1 ? '' : 's'} · ${activeGroup.locSummary}`;
+      document.getElementById('inspectorBody').innerHTML = sortedRoles.map(renderRoleCard).join('');
     } else {
       clearBtn.style.display = 'none';
       clearLeftBtn.style.display = 'none';
       document.getElementById('inspectorAvatar').innerHTML = '';
-      const sortedRoles = [...list].sort((a, b) => b.score - a.score);
+      const sortedRoles = sortRoles(list);
       document.getElementById('inspectorTitle').textContent = 'All Companies';
       document.getElementById('inspectorMeta').textContent = `${sortedRoles.length} open role${sortedRoles.length === 1 ? '' : 's'} across ${groups.length} compan${groups.length === 1 ? 'y' : 'ies'}`;
       document.getElementById('inspectorBody').innerHTML = sortedRoles.map(renderRoleCard).join('');
@@ -733,6 +830,23 @@ HTML_TEMPLATE = r"""<!doctype html>
   });
 
   document.getElementById('q').addEventListener('input', render);
+  document.getElementById('dateFilter').addEventListener('change', render);
+  document.getElementById('expFilter').addEventListener('change', render);
+  document.getElementById('sourceFilter').addEventListener('change', render);
+  document.getElementById('sortSelect').addEventListener('change', render);
+  document.getElementById('companySortSelect').addEventListener('change', render);
+  document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+    document.getElementById('q').value = '';
+    document.getElementById('dateFilter').value = '0';
+    document.getElementById('expFilter').value = '';
+    document.getElementById('sourceFilter').value = '';
+    activeRegion = '';
+    activeSkills.clear();
+    selectedCompany = null;
+    document.querySelectorAll('#regionPills .pill').forEach((p, idx) => p.classList.toggle('active', idx === 0));
+    document.querySelectorAll('#skillPills .pill').forEach((p) => p.classList.remove('active'));
+    render();
+  });
 
   document.getElementById('companyGrid').addEventListener('click', (e) => {
     const card = e.target.closest('.comp-card');
@@ -828,7 +942,9 @@ def _serialize_job(row, new_ids: set[str]) -> dict:
         "title": str(_col(row, "title", "")),
         "location": str(_col(row, "location", "")),
         "url": str(_col(row, "url", "#")),
+        "posted_at": str(_col(row, "posted_at", "")),
         "first_seen": str(_col(row, "first_seen", "")),
+        "last_seen": str(_col(row, "last_seen", "")),
         "score": int(_col(row, "score", 0) or 0),
         "status": str(_col(row, "status", "match")),
         "reasons": str(_col(row, "reasons", "")),
@@ -847,6 +963,7 @@ def render(matches, new_ids: set[str] | None = None, borderline=None, total_scan
     out = HTML_TEMPLATE
     replacements = {
         "__UPDATED__": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "__GENERATED_AT__": datetime.now().astimezone().isoformat(),
         "__MATCH_COUNT__": str(len(matches)),
         "__NEW_COUNT__": str(len(new_ids)),
         "__BORDER_COUNT__": str(len(borderline)),
