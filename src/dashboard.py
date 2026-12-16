@@ -442,7 +442,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     'xtend': 'xtend.me',
     'airobotics': 'airoboticsdrones.com',
     'skana robotics': 'skanarobotics.com',
-    'kela technologies': 'kelatechnologies.com',
+    'kela technologies': 'kela.io',
     'arbe robotics': 'arberobotics.com',
     'innoviz technologies': 'innoviz.tech',
     'ceva': 'ceva-ip.com',
@@ -502,7 +502,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     const domain = companyDomain(name, roles);
     const logoUrl = domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64` : '';
     const img = logoUrl
-      ? `<img class="comp-logo" src="${logoUrl}" alt="" loading="lazy" onload="if(this.naturalWidth<16)this.remove()" onerror="this.remove()">`
+      ? `<img class="comp-logo" src="${logoUrl}" alt="" loading="lazy" onload="if(this.naturalWidth<=16)this.remove()" onerror="this.remove()">`
       : '';
     return `<span class="monogram" style="background:${bg};color:${fg}">${fallbackSvg(name, roles)}${img}</span>`;
   }
@@ -834,7 +834,12 @@ HTML_TEMPLATE = r"""<!doctype html>
   document.getElementById('expFilter').addEventListener('change', render);
   document.getElementById('sourceFilter').addEventListener('change', render);
   document.getElementById('sortSelect').addEventListener('change', render);
-  document.getElementById('companySortSelect').addEventListener('change', render);
+  document.getElementById('companySortSelect').addEventListener('change', (e) => {
+    if (e.target.value === 'newest') {
+      document.getElementById('sortSelect').value = 'newest';
+    }
+    render();
+  });
   document.getElementById('resetFiltersBtn').addEventListener('click', () => {
     document.getElementById('q').value = '';
     document.getElementById('dateFilter').value = '0';
